@@ -284,6 +284,12 @@ img { display: block; max-width: 100%; }
 }
 .hero-ann {
   padding-top: 44px;
+  /* Several announcement cards next to each other; they wrap under each
+     other when there is no room. Row gap leaves space for the binder rings. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px 24px;
 }
 .hero h1 {
   font-size: clamp(64px, 11vw, 190px);

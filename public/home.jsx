@@ -2,20 +2,20 @@
 
 // --- Announcement chip, managed in my-scorpio → Formulieren → Aankondigingen ---
 // The API only returns announcements that are active now (and, for form links,
-// whose form is published); the first one is the newest.
+// whose form is published), newest first. All of them are shown side by side.
 const ANNOUNCEMENTS_API = 'https://public.radioscorpio.be/api/form/public/announcements';
 
-function useActiveAnnouncement() {
-  const [ann, setAnn] = React.useState(null);
+function useActiveAnnouncements() {
+  const [anns, setAnns] = React.useState([]);
   React.useEffect(() => {
     let alive = true;
     fetch(ANNOUNCEMENTS_API)
       .then(r => (r.ok ? r.json() : { announcements: [] }))
-      .then(d => { if (alive) setAnn((d.announcements || [])[0] || null); })
+      .then(d => { if (alive) setAnns(d.announcements || []); })
       .catch(() => {});  // no announcement is better than a broken home page
     return () => { alive = false; };
   }, []);
-  return ann;
+  return anns;
 }
 
 // --- Hero chip: compact event card in the right column ----------------
@@ -76,8 +76,8 @@ function EventChipCard({ a, onClick }) {
 }
 
 function Home({ setRoute, navigate, playing, setPlaying, nowPlaying }) {
-  const ann = useActiveAnnouncement();
-  const onAnnClick = () => {
+  const anns = useActiveAnnouncements();
+  const onAnnClick = (ann) => {
     if (ann?.href) { window.location.href = ann.href; return; }
     if (ann?.page && navigate) navigate(ann.page);
   };
@@ -116,9 +116,11 @@ function Home({ setRoute, navigate, playing, setPlaying, nowPlaying }) {
             </div>
           </div>
           </div>
-           {ann && (
+           {anns.length > 0 && (
             <div className="hero-ann">
-              <EventChipCard a={ann} onClick={onAnnClick}/>
+              {anns.map(a => (
+                <EventChipCard key={a.id} a={a} onClick={() => onAnnClick(a)}/>
+              ))}
             </div>
           )}
         </div>
