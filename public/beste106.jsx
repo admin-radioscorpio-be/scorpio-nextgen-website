@@ -154,6 +154,14 @@ function Beste106({ navigate, hashParam }) {
   const ed = lists.find(l => l.id === currentId);
   if (!ed) return null;
 
+  // The newest list while it's still being revealed (the countdown on air, #106 → #001):
+  // an announcement with the list's description, which the editors set in my.scorpio.
+  const total    = albums.length;
+  const building = !edLoading && idx === 0 && total < 106;
+  const statText = edLoading ? '…'
+                 : total === 0 ? 'Binnenkort'
+                 : building ? `${total} / 106 albums` : `${total} albums`;
+
   return (
     <>
       {/* MASTHEAD ─────────────────────────────────────────── */}
@@ -175,7 +183,7 @@ function Beste106({ navigate, hashParam }) {
           <div className="al-current b106-current">
             <div className="b106-yr">{ed.year}</div>
             <div className="stat">
-              <span>{edLoading ? '…' : `${albums.length} albums`}</span>
+              <span>{statText}</span>
             </div>
             <div className="al-step">
               <button onClick={() => older && go(older.id)} disabled={!older}>
@@ -209,15 +217,31 @@ function Beste106({ navigate, hashParam }) {
           <div style={{padding:'64px 0', textAlign:'center', color:'var(--mute)'}}>Laden…</div>
         ) : (
           <>
+            {/* ANNOUNCEMENT, while the newest list is incomplete ─── */}
+            {building && (
+              <div className="b106-announce" data-screen-label="Beste 106 — Aankondiging">
+                <div className="b106-announce-eyebrow">
+                  <span className="dot pulse"/>
+                  {total === 0 ? ` De lijst van ${ed.year} komt eraan` : ` Live · ${total} van 106 albums bekend`}
+                </div>
+                <p>
+                  {ed.description
+                    || (total === 0
+                        ? `De Beste 106 van ${ed.year} wordt hier binnenkort bekendgemaakt.`
+                        : 'De lijst groeit tijdens de uitzending, van #106 naar #001. Kom straks terug voor de rest.')}
+                </p>
+              </div>
+            )}
+
             {/* TOP COVERS ──────────────────────────────────── */}
             <div className="al-covers" data-screen-label="Beste 106 — Podium">
               {topCovers.map((c, i) => Cover(c, i))}
             </div>
 
             {/* THE LIST ────────────────────────────────────── */}
-            <div ref={listRef}>
+            {total > 0 && <div ref={listRef}>
               <SectHd num={ed.year}
-                       title={<>De lijst<br/><span style={{color:'var(--mute)'}}>106 albums · {ed.year}</span></>}/>
+                       title={<>De lijst<br/><span style={{color:'var(--mute)'}}>{building ? `${total} van 106` : '106'} albums · {ed.year}</span></>}/>
               <div className="al-list b106-list" style={{marginTop:-24}} data-screen-label="Beste 106 — Albumlijst">
                 {cols.map((col, ci) => (
                   <div className="col" key={ci}>
@@ -225,7 +249,7 @@ function Beste106({ navigate, hashParam }) {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
           </>
         )}
 

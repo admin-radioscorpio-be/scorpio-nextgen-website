@@ -2962,3 +2962,27 @@ html { overflow-x: clip; }
 .fm-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--ink); flex: none; }
 .fm-check input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .fm-test-banner { border: var(--hair) dashed var(--ink); background: #fff3bf; color: var(--ink); padding: 12px 16px; margin-bottom: 24px; font-size: 14px; }
+
+/* Beste 106: announcement while the newest list is still being revealed */
+.b106-announce {
+  margin: 40px 0 8px;
+  padding: 28px 32px;
+  background: var(--ink);
+  color: var(--paper);
+  border-left: 8px solid var(--accent);
+}
+.b106-announce-eyebrow {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.b106-announce p { margin: 12px 0 0; font-size: 22px; line-height: 1.4; max-width: 60ch; white-space: pre-line; }
+@media (max-width: 640px) {
+  .b106-announce { padding: 20px 18px; }
+  .b106-announce p { font-size: 18px; }
+}
