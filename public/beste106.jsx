@@ -46,11 +46,52 @@ function useBeste106(initialParam) {
       .catch(e => { setError(e.message); setEdLoading(false); });
   }, [currentId]);
 
-  return { lists, currentId, setCurrentId, edition, listsLoading, edLoading, error };
+  // Live: the player's WebSocket says a list changed (an album was added during the
+  // broadcast). Reload quietly, without "Laden…", after a short random delay so not
+  // every listener asks the API in the same second. Mark the new positions a moment.
+  const [fresh, setFresh] = React.useState(() => new Set());
+  const currentRef = React.useRef(currentId);
+  currentRef.current = currentId;
+  const editionRef = React.useRef(edition);
+  editionRef.current = edition;
+
+  React.useEffect(() => {
+    let timer = null, clearTimer = null;
+    const onUpdate = (e) => {
+      const listId = e.detail?.listId;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        fetch(`${BESTE106_API}/list`)
+          .then(r => r.json()).then(data => { if (data.lists) setLists(data.lists); })
+          .catch(() => {});
+        const id = currentRef.current;
+        if (!id || (listId && String(listId) !== String(id))) return;
+        fetch(`${BESTE106_API}/list/${id}`)
+          .then(r => r.json())
+          .then(data => {
+            if (currentRef.current !== id || !Array.isArray(data?.albums)) return;
+            const before = new Set((editionRef.current?.albums ?? []).map(a => a.position));
+            setFresh(new Set(data.albums.map(a => a.position).filter(p => !before.has(p))));
+            setEdition(data);
+            clearTimeout(clearTimer);
+            clearTimer = setTimeout(() => setFresh(new Set()), 6000);
+          })
+          .catch(() => {});
+      }, 500 + Math.random() * 2500);
+    };
+    window.addEventListener('beste106-update', onUpdate);
+    return () => {
+      window.removeEventListener('beste106-update', onUpdate);
+      clearTimeout(timer);
+      clearTimeout(clearTimer);
+    };
+  }, []);
+
+  return { lists, currentId, setCurrentId, edition, listsLoading, edLoading, error, fresh };
 }
 
 function Beste106({ navigate, hashParam }) {
-  const { lists, currentId, setCurrentId, edition, listsLoading, edLoading, error } = useBeste106(hashParam);
+  const { lists, currentId, setCurrentId, edition, listsLoading, edLoading, error, fresh } = useBeste106(hashParam);
 
   // Sync when browser back/forward or top-nav menu click changes the hash
   const selfNav = React.useRef(false);
@@ -110,8 +151,8 @@ function Beste106({ navigate, hashParam }) {
       </>
     );
     return url
-      ? <a key={i} className="al-cover" href={url} target="_blank" rel="noopener noreferrer">{inner}</a>
-      : <div key={i} className="al-cover">{inner}</div>;
+      ? <a key={i} className={"al-cover" + (fresh.has(a.position) ? " is-fresh" : "")} href={url} target="_blank" rel="noopener noreferrer">{inner}</a>
+      : <div key={i} className={"al-cover" + (fresh.has(a.position) ? " is-fresh" : "")}>{inner}</div>;
   };
 
   const Album = (a, n) => {
@@ -126,7 +167,7 @@ function Beste106({ navigate, hashParam }) {
         {url && <span className="src">{alSource(url)} <Ic.arrow/></span>}
       </>
     );
-    const cls = "al-track b106-album" + (a.position <= 3 ? " is-podium" : "");
+    const cls = "al-track b106-album" + (a.position <= 3 ? " is-podium" : "") + (fresh.has(a.position) ? " is-fresh" : "");
     return url
       ? <a key={n} data-trk={n} className={cls} href={url} target="_blank" rel="noopener noreferrer">{inner}</a>
       : <div key={n} data-trk={n} className={cls}>{inner}</div>;

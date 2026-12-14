@@ -2986,3 +2986,13 @@ html { overflow-x: clip; }
   .b106-announce { padding: 20px 18px; }
   .b106-announce p { font-size: 18px; }
 }
+
+/* Beste 106: an album that just came in (live update during the broadcast) */
+@keyframes b106-fresh {
+  0%, 30% { background-color: var(--accent); }
+  100%    { background-color: transparent; }
+}
+.b106-album.is-fresh, .al-cover.is-fresh .al-cover-cap { animation: b106-fresh 6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .b106-album.is-fresh, .al-cover.is-fresh .al-cover-cap { animation: none; outline: 3px solid var(--accent); }
+}

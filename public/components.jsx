@@ -228,6 +228,10 @@ function useNowPlaying() {
           if (cur) setShow({ name: cur.showName, start: cur.startClock, end: cur.endClock });
           if (nxt) setUpcoming({ name: nxt.showName, start: nxt.startClock, end: nxt.endClock });
         }
+        else if (msg.type === 'beste106_update') {
+          // A Beste 106 list changed: the Beste 106 page (if open) reloads it.
+          window.dispatchEvent(new CustomEvent('beste106-update', { detail: msg.data || {} }));
+        }
       };
 
       ws.onclose = () => {
