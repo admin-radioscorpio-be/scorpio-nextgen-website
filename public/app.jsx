@@ -36,6 +36,25 @@ function gaPageView(page, param) {
   });
 }
 
+// Beste 106 broadcast: visitors landing on Home start on the Beste 106 page.
+// Once per tab, so Home stays reachable. Safe to remove after the broadcast.
+const BESTE106_LIVE = {
+  from: Date.parse('2026-12-27T11:00:00+01:00'),
+  to:   Date.parse('2026-12-27T22:00:00+01:00'),
+};
+
+function forwardToBeste106() {
+  const now = Date.now();
+  if (now < BESTE106_LIVE.from || now >= BESTE106_LIVE.to) return;
+  if (window.__FORCE_ROUTE__ || parseHash().page !== 'home') return;
+  try {
+    if (sessionStorage.getItem('b106-forwarded')) return;
+    sessionStorage.setItem('b106-forwarded', '1');
+  } catch (e) {}
+  history.replaceState(null, '', '#/beste106');
+}
+forwardToBeste106();
+
 function App() {
   const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
   // A server page can force the route (404, /<form-slug>), unless the visitor
