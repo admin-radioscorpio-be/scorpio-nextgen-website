@@ -13,7 +13,6 @@ function fmtWeekLabel(details, nav) {
   if (!details.length) return '';
   const d0 = details[0].programmatiecolumn.date;
   const d1 = details[details.length - 1].programmatiecolumn.date;
-  const [, d0m] = d0.split('/').map(Number);
   const [d1d, d1m] = d1.split('/').map(Number);
   const d0d = d0.split('/')[0];
   const year = nav.thisweekstart ? new Date(nav.thisweekstart * 1000).getFullYear() : '';

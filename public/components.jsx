@@ -221,7 +221,9 @@ function useNowPlaying() {
 
         if (msg.type === 'track_change') {
           const s = msg.data?.stream;
-          if (s?.title) setTrack({ title: s.title, image: s.image || null });
+          // Only accept https addresses as artwork.
+          const image = typeof s?.image === 'string' && s.image.startsWith('https://') ? s.image : null;
+          if (s?.title) setTrack({ title: s.title, image });
         } else if (msg.type === 'schedule_update') {
           const cur = msg.data?.currentshow;
           const nxt = msg.data?.upcomingshow;
@@ -255,7 +257,7 @@ function Player({ playing, setPlaying, accent, nowPlaying, sessionFeed, setSessi
   if (odNow) return <ODPlayer odNow={odNow} playing={playing} setPlaying={setPlaying}
                               accent={accent} onClearOd={onClearOd}/>;
 
-  const [vol, setVol] = React.useState(100);
+  const [vol] = React.useState(100);
   const [bars] = React.useState(() =>
     Array.from({length: 64}, () => 0.2 + Math.random() * 0.8)
   );
