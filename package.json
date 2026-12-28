@@ -12,15 +12,15 @@
 		"typecheck": "astro check"
 	},
 	"dependencies": {
-		"@astrojs/cloudflare": "^13.1.7",
-		"@astrojs/react": "^5.0.0",
+		"@astrojs/cloudflare": "^13.7.0",
+		"@astrojs/react": "^5.0.7",
 		"astro": "^6.0.1",
-		"react": "19.2.4",
-		"react-dom": "19.2.4"
+		"react": "19.3.1",
+		"react-dom": "19.3.1"
 	},
 	"devDependencies": {
-		"@astrojs/check": "^0.9.7",
-		"@cloudflare/workers-types": "^4.20260305.1",
+		"@astrojs/check": "^0.9.12",
+		"@cloudflare/workers-types": "^4.20260702.1",
 		"wrangler": "^4.80.0"
 	},
 	"pnpm": {
