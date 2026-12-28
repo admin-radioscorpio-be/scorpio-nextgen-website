@@ -9,9 +9,9 @@ const MONTHS_NL    = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt
 // On-location live broadcasts come straight from the schedule API's `isLive` flag now.
 const LIVE_COLOR = '#e6283f';
 
-// The year-end specials ("Jazztown - beste van 2026") are marked with a blue highlighter.
+// The year-end specials ("Jazztown - beste van 2026", "De Beste 106 van 2026 (heruitzending)") are marked with a blue highlighter.
 const BEST_COLOR = '#1fe0ff';
-const BEST_NAME  = /- beste van \d{4}$/i;
+const BEST_NAME  = /- beste van \d{4}$|^de beste 106 van \d{4}/i;
 
 function fmtWeekLabel(details, nav) {
   if (!details.length) return '';
