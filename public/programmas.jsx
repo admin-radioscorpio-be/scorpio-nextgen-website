@@ -9,6 +9,10 @@ const MONTHS_NL    = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt
 // On-location live broadcasts come straight from the schedule API's `isLive` flag now.
 const LIVE_COLOR = '#e6283f';
 
+// The year-end specials ("Jazztown - beste van 2026") are marked with a blue highlighter.
+const BEST_COLOR = '#1fe0ff';
+const BEST_NAME  = /- beste van \d{4}$/i;
+
 function fmtWeekLabel(details, nav) {
   if (!details.length) return '';
   const d0 = details[0].programmatiecolumn.date;
@@ -71,6 +75,7 @@ function useSchedule(startDate) {
               linkURL:   b.linkURL  || '',
               isNonstop: b.showid === NONSTOP_ID,
               isLive:    b.isLive === 1,
+              isBest:    BEST_NAME.test((b.showName || '').trim()),
               genres:    b.genres || [],
             });
           });
@@ -150,6 +155,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
 
   const genreChips = ['Alles', ...allGenres];
   const hasLiveSlots = allBlocks.some(p => p.isLive);
+  const hasBestSlots = allBlocks.some(p => p.isBest);
 
   // Shared nav button style
   const navBtnStyle = (enabled) => ({
@@ -192,6 +198,11 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
             {hasLiveSlots && (
               <span style={{display:'flex', alignItems:'center', gap:6, marginTop:10, color:LIVE_COLOR, fontWeight:700}}>
                 <span className="dot pulse" style={{background:LIVE_COLOR}}/> live op locatie
+              </span>
+            )}
+            {hasBestSlots && (
+              <span style={{display:'block', marginTop:10, fontWeight:700}}>
+                <span style={{background:BEST_COLOR, color:'var(--ink)', padding:'2px 6px'}}>het beste van het jaar</span>
               </span>
             )}
           </div>
@@ -248,14 +259,14 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
               const live = p.isLive;
               return (
                 <div key={p.id} className="prog-row"
-                     style={{cursor: 'pointer', ...(live ? {borderLeft:`4px solid ${LIVE_COLOR}`} : {})}}
+                     style={{cursor: 'pointer', ...(live || p.isBest ? {borderLeft:`4px solid ${live ? LIVE_COLOR : BEST_COLOR}`} : {})}}
                      onClick={() => goToOD(p.showid)}>
                   <span className="day">{p.day}</span>
                   <span className="time">{p.time}</span>
                   <div>
                     <div className="name">
                       {live && <span className="dot pulse" style={{background:LIVE_COLOR, marginRight:8}}/>}
-                      {p.name}
+                      {p.isBest ? <span style={{background:BEST_COLOR, color:'var(--ink)', padding:'0 6px', boxDecorationBreak:'clone', WebkitBoxDecorationBreak:'clone'}}>{p.name}</span> : p.name}
                     </div>
                     <div className="prog-row-dj" style={{marginTop:4, color:'var(--mute)'}}>
                       {p.date}
@@ -323,6 +334,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
                                  ...(isHovered  ? {background:'var(--ink)', color:'var(--accent)'} : {}),
                                  ...(!isHovered && isMatch ? {background:'var(--accent)', color:'var(--ink)'} : {}),
                                  ...(!isHovered && isDim   ? {opacity:0.2} : {}),
+                                 ...(!isHovered && parentBlock?.isBest ? {background:BEST_COLOR, color:'var(--ink)'} : {}),
                                  ...(!isHovered && isLive  ? {background:LIVE_COLOR, color:'#f4f2ec'} : {}),
                                }}
                                onMouseEnter={() => groupKey && setHovered(groupKey)}
