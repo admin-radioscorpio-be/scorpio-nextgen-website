@@ -12,6 +12,7 @@ const LIVE_COLOR = '#e6283f';
 // The year-end specials ("Jazztown - beste van 2026", "De Beste 106 van 2026 (heruitzending)") are marked with a blue highlighter.
 const BEST_COLOR = '#1fe0ff';
 const BEST_NAME  = /- beste van \d{4}$|^de beste 106 van \d{4}/i;
+const BESTE106_NAME = /^de beste 106 van \d{4}/i;
 
 function fmtWeekLabel(details, nav) {
   if (!details.length) return '';
@@ -131,8 +132,10 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
     setStartDate(hashParam || null);
   }, [hashParam]);
 
-  function goToOD(showid) {
-    navigate('ondemand', String(showid));
+  // De Beste 106 is broadcast as Non-stop, but has its own page.
+  function openProgramme(p) {
+    if (BESTE106_NAME.test(p.name.trim())) navigate('beste106');
+    else navigate('ondemand', String(p.showid));
   }
 
   // Only show full-page spinner on the very first load (no data yet)
@@ -260,7 +263,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
               return (
                 <div key={p.id} className="prog-row"
                      style={{cursor: 'pointer', ...(live || p.isBest ? {borderLeft:`4px solid ${live ? LIVE_COLOR : BEST_COLOR}`} : {})}}
-                     onClick={() => goToOD(p.showid)}>
+                     onClick={() => openProgramme(p)}>
                   <span className="day">{p.day}</span>
                   <span className="time">{p.time}</span>
                   <div>
@@ -339,7 +342,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
                                }}
                                onMouseEnter={() => groupKey && setHovered(groupKey)}
                                onMouseLeave={() => setHovered(null)}
-                               onClick={() => parentBlock && goToOD(parentBlock.showid)}>
+                               onClick={() => parentBlock && openProgramme(parentBlock)}>
                             {isCont
                               ? null
                               : parentBlock
