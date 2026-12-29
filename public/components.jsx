@@ -200,6 +200,14 @@ function Ticker() {
 const STREAM_URL  = 'https://stream.radioscorpio.be/stream';
 const WS_URL      = 'wss://nowplaying.radioscorpio.be/ws';
 
+// Artwork in the player: only a valid https address.
+function safeArtwork(address) {
+  try {
+    const url = new URL(address);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch { return null; }
+}
+
 function useNowPlaying() {
   const [track, setTrack]   = React.useState(null);   // { title, image }
   const [show, setShow]     = React.useState(null);   // { name, start, end }
@@ -221,8 +229,7 @@ function useNowPlaying() {
 
         if (msg.type === 'track_change') {
           const s = msg.data?.stream;
-          // Only accept https addresses as artwork.
-          const image = typeof s?.image === 'string' && s.image.startsWith('https://') ? s.image : null;
+          const image = safeArtwork(s?.image);
           if (s?.title) setTrack({ title: s.title, image });
         } else if (msg.type === 'schedule_update') {
           const cur = msg.data?.currentshow;

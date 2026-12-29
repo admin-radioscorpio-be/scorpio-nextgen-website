@@ -1,5 +1,5 @@
 // forms.jsx — generic form page, defined in my-scorpio → Formulieren.
-// Served at www.radioscorpio.be/<slug> (src/pages/[slug].astro) and #/formulier/<slug>.
+// Served at www.radioscorpio.be/<slug> (src/worker.ts) and #/formulier/<slug>.
 
 const FORMS_API = 'https://public.radioscorpio.be/api/form/public';
 // Cloudflare Turnstile site key (public). Leave empty to disable the widget;
