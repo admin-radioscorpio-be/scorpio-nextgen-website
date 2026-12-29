@@ -34,8 +34,11 @@ function toMins(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m;
 // Rooster layout. `rows` are the moments a block starts or ends (minutes), `heights` the pixels
 // between them. It starts at 1 minute = 1 px and squeezes the rows (mostly the long nights) as far
 // as possible, while equal durations keep the same height and a longer block stays visibly higher.
-const MIN_ROW  = 26;
-const MIN_STEP = 12;
+// The long block that opens the day (usually Non-stop) is left out of that, so the shows move up.
+const MIN_ROW   = 26;
+const MIN_FIRST = 44;
+const NIGHT     = 360;
+const MIN_STEP  = 12;
 
 function buildRooster(allBlocks) {
   const blocks = [];
@@ -56,6 +59,7 @@ function buildRooster(allBlocks) {
   blocks.forEach(b => { b.row = times.indexOf(b.from); b.rowEnd = times.indexOf(b.to); });
 
   const spans = [...new Map(blocks.map(b => [`${b.row}_${b.rowEnd}`, b])).values()]
+    .filter(b => b.from > 0 || b.to < NIGHT)
     .sort((a, z) => (a.to - a.from) - (z.to - z.from));
   const height = b => heights.slice(b.row, b.rowEnd).reduce((sum, h) => sum + h, 0);
   const isClear = () => spans.every((b, i) => {
@@ -72,7 +76,7 @@ function buildRooster(allBlocks) {
   byLength.forEach((i, n) => byLength.slice(n + 1).forEach(j => moves.push([i, j])));
   for (let step = 256; step >= 1; step /= 2) {
     moves.forEach(move => {
-      while (move.every(i => heights[i] - step >= MIN_ROW)) {
+      while (move.every(i => heights[i] - step >= (i === 0 ? MIN_FIRST : MIN_ROW))) {
         move.forEach(i => { heights[i] -= step; });
         if (!isClear()) { move.forEach(i => { heights[i] += step; }); break; }
       }
