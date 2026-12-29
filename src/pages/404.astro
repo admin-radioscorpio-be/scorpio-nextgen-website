@@ -2,5 +2,8 @@
 // 404 — served by Astro for any unmatched server path.
 // Loads the full SPA so nav/footer/player all work, but forces the 'notfound' route.
 import Shell from '../layouts/Shell.astro';
+
+// Built once, at deploy time; worker.ts sends it with status 404.
+export const prerender = true;
 ---
 <Shell title="Niet gevonden — Radio Scorpio 106 FM" forceRoute="notfound" />
