@@ -14,21 +14,21 @@ const BEST_COLOR = '#1fe0ff';
 const BEST_NAME  = /- beste van \d{4}$|^de beste 106 van \d{4}/i;
 const BESTE106_NAME = /^de beste 106 van \d{4}/i;
 
+// "Week 47 · 16 — 22 nov 2026", with the month and year of the Monday as well when they differ.
 function fmtWeekLabel(details, nav) {
-  if (!details.length) return '';
-  const d0 = details[0].programmatiecolumn.date;
-  const d1 = details[details.length - 1].programmatiecolumn.date;
-  const [d1d, d1m] = d1.split('/').map(Number);
-  const d0d = d0.split('/')[0];
-  if (!nav.thisweekstart) return `${d0d} — ${d1d} ${MONTHS_NL[d1m - 1]}`;
+  if (!details.length || !nav.thisweekstart) return '';
   const day    = 86400000;
-  const monday = nav.thisweekstart * 1000;
-  const month  = MONTHS_NL[d1m - 1];
-  const year   = new Date(monday + 6 * day).getUTCFullYear(); // of the Sunday, like the month
+  const monday = new Date(nav.thisweekstart * 1000);
+  const sunday = new Date(+monday + 6 * day);
   // ISO week number: the week belongs to the year of its Thursday
-  const thursday = monday + 3 * day;
-  const weekNum  = Math.floor((thursday - Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1)) / (7 * day)) + 1;
-  return `Week ${weekNum} · ${d0d} — ${d1d} ${month} ${year}`;
+  const thursday = new Date(+monday + 3 * day);
+  const weekNum  = Math.floor((thursday - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / (7 * day)) + 1;
+
+  const sameYear  = monday.getUTCFullYear() === sunday.getUTCFullYear();
+  const sameMonth = monday.getUTCMonth() === sunday.getUTCMonth();
+  const from = [monday.getUTCDate(), !sameMonth && MONTHS_NL[monday.getUTCMonth()], !sameYear && monday.getUTCFullYear()];
+  const to   = [sunday.getUTCDate(), MONTHS_NL[sunday.getUTCMonth()], sunday.getUTCFullYear()];
+  return `Week ${weekNum} · ${from.filter(Boolean).join(' ')} — ${to.join(' ')}`;
 }
 
 function toMins(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
