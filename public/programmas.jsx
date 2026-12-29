@@ -20,12 +20,14 @@ function fmtWeekLabel(details, nav) {
   const d1 = details[details.length - 1].programmatiecolumn.date;
   const [d1d, d1m] = d1.split('/').map(Number);
   const d0d = d0.split('/')[0];
-  const year = nav.thisweekstart ? new Date(nav.thisweekstart * 1000).getFullYear() : '';
-  const month = MONTHS_NL[d1m - 1];
-  // ISO week number
-  const dt = new Date(nav.thisweekstart * 1000);
-  const jan4 = new Date(dt.getFullYear(), 0, 4);
-  const weekNum = Math.ceil(((dt - jan4) / 86400000 + jan4.getDay() + 1) / 7);
+  if (!nav.thisweekstart) return `${d0d} — ${d1d} ${MONTHS_NL[d1m - 1]}`;
+  const day    = 86400000;
+  const monday = nav.thisweekstart * 1000;
+  const month  = MONTHS_NL[d1m - 1];
+  const year   = new Date(monday + 6 * day).getUTCFullYear(); // of the Sunday, like the month
+  // ISO week number: the week belongs to the year of its Thursday
+  const thursday = monday + 3 * day;
+  const weekNum  = Math.floor((thursday - Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1)) / (7 * day)) + 1;
   return `Week ${weekNum} · ${d0d} — ${d1d} ${month} ${year}`;
 }
 
@@ -334,7 +336,6 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
           // Grid line 1 is the header, so row i sits on line i + 2.
           const place = (col, from, to) => ({ gridColumn: col, gridRow: `${from + 2} / ${to + 2}`, minHeight: 0 });
           const inBlock = (d, i) => blocks.some(b => b.day === d && b.row <= i && i < b.rowEnd);
-          const runsOn  = i => blocks.some(b => b.row < i && i < b.rowEnd);
           return (
             <div className="tg-wrap">
               <div className="tg" style={{gridTemplateRows: `auto ${heights.map(h => `${h}px`).join(' ')}`}}>
@@ -347,7 +348,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
                 ))}
                 {rows.map((t, i) => (
                   <React.Fragment key={t}>
-                    <div className="t" style={{...place(1, i, i + 1), ...(runsOn(i + 1) ? {borderBottom:'none'} : {})}}>
+                    <div className="t" style={place(1, i, i + 1)}>
                       {clock(t)}
                     </div>
                     {DAYS.map((d, di) => !inBlock(d, i) && (
