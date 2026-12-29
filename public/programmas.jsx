@@ -29,6 +29,58 @@ function fmtWeekLabel(details, nav) {
   return `Week ${weekNum} · ${d0d} — ${d1d} ${month} ${year}`;
 }
 
+function toMins(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+
+// Rooster layout. `rows` are the moments a block starts or ends (minutes), `heights` the pixels
+// between them. It starts at 1 minute = 1 px and squeezes the rows (mostly the long nights) as far
+// as possible, while equal durations keep the same height and a longer block stays visibly higher.
+const MIN_ROW  = 26;
+const MIN_STEP = 12;
+
+function buildRooster(allBlocks) {
+  const blocks = [];
+  DAYS.forEach(d => {
+    const day = allBlocks.filter(b => b.day === d)
+      .map(b => ({ ...b, from: toMins(b.start), to: toMins(b.end) }))
+      .sort((a, z) => a.from - z.from);
+    day.forEach((b, i) => {
+      if (b.to <= b.from) b.to = 1440;                      // until (or past) midnight
+      if (day[i + 1]) b.to = Math.min(b.to, day[i + 1].from); // never on top of the next one
+      if (b.to > b.from) blocks.push(b);
+    });
+  });
+
+  const times   = [...new Set(blocks.flatMap(b => [b.from, b.to]))].sort((a, z) => a - z);
+  const rows    = times.slice(0, -1);
+  const heights = rows.map((t, i) => times[i + 1] - t);
+  blocks.forEach(b => { b.row = times.indexOf(b.from); b.rowEnd = times.indexOf(b.to); });
+
+  const spans = [...new Map(blocks.map(b => [`${b.row}_${b.rowEnd}`, b])).values()]
+    .sort((a, z) => (a.to - a.from) - (z.to - z.from));
+  const height = b => heights.slice(b.row, b.rowEnd).reduce((sum, h) => sum + h, 0);
+  const isClear = () => spans.every((b, i) => {
+    if (i === 0) return true;
+    const prev = spans[i - 1];
+    const diff = height(b) - height(prev);
+    const longer = (b.to - b.from) - (prev.to - prev.from);
+    return longer === 0 ? diff === 0 : diff >= Math.min(MIN_STEP, longer);
+  });
+
+  // Squeeze one row, or two together (two blocks of the same duration can need that).
+  const byLength = rows.map((_, i) => i).sort((a, z) => heights[z] - heights[a]);
+  const moves = byLength.map(i => [i]);
+  byLength.forEach((i, n) => byLength.slice(n + 1).forEach(j => moves.push([i, j])));
+  for (let step = 256; step >= 1; step /= 2) {
+    moves.forEach(move => {
+      while (move.every(i => heights[i] - step >= MIN_ROW)) {
+        move.forEach(i => { heights[i] -= step; });
+        if (!isClear()) { move.forEach(i => { heights[i] += step; }); break; }
+      }
+    });
+  }
+  return { blocks, rows, heights };
+}
+
 function useSchedule(startDate) {
   const [schedule, setSchedule] = React.useState(null);
   const [loading, setLoading]   = React.useState(true);
@@ -82,19 +134,6 @@ function useSchedule(startDate) {
           });
         });
 
-        // Rooster lookup: "MA_20:00" → block
-        const byDaySlot = {};
-        allBlocks.forEach(b => { byDaySlot[`${b.day}_${b.start}`] = b; });
-
-        // Rooster time slots = unique start times of all shows, sorted
-        const slotSet = new Set();
-        allBlocks.forEach(b => { slotSet.add(b.start); });
-        const slots = Array.from(slotSet).sort((a, z) => {
-          const [ah, am] = a.split(':').map(Number);
-          const [zh, zm] = z.split(':').map(Number);
-          return (ah * 60 + am) - (zh * 60 + zm);
-        });
-
         // Grid: unique shows (first occurrence per showid)
         const seenIds = new Set();
         const uniqueShows = [];
@@ -107,7 +146,7 @@ function useSchedule(startDate) {
 
         const allGenres = json?.programmatielijn?.allGenres ?? [];
 
-        setSchedule({ allBlocks, byDaySlot, slots, uniqueShows, allGenres, datesByDay, nav,
+        setSchedule({ allBlocks, rooster: buildRooster(allBlocks), uniqueShows, allGenres, datesByDay, nav,
                       weekLabel: fmtWeekLabel(details, nav) });
         setLoading(false);
       })
@@ -154,7 +193,7 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
   // During week navigation: loading=true but schedule still holds the previous week's data
   const isRefreshing = loading && !!schedule;
 
-  const { allBlocks, byDaySlot, slots, uniqueShows, allGenres, datesByDay, nav, weekLabel } = schedule;
+  const { allBlocks, rooster, uniqueShows, allGenres, datesByDay, nav, weekLabel } = schedule;
 
   const genreChips = ['Alles', ...allGenres];
   const hasLiveSlots = allBlocks.some(p => p.isLive);
@@ -286,22 +325,15 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
 
         {/* Rooster view ────────────────────────────────────── */}
         {view === 'rooster' && (() => {
-          function toMins(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
-          // Build map: "DAY_slot" → parent block (for continuation slots)
-          const contMap = new Map();
-          allBlocks.forEach(b => {
-            const startMins = toMins(b.start);
-            let endMins = toMins(b.end);
-            if (endMins <= startMins) endMins += 1440;
-            slots.forEach(slot => {
-              let slotM = toMins(slot);
-              if (slotM <= startMins) slotM += 1440;
-              if (slotM > startMins && slotM < endMins) contMap.set(`${b.day}_${slot}`, b);
-            });
-          });
+          const { blocks, rows, heights } = rooster;
+          const clock = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+          // Grid line 1 is the header, so row i sits on line i + 2.
+          const place = (col, from, to) => ({ gridColumn: col, gridRow: `${from + 2} / ${to + 2}`, minHeight: 0 });
+          const inBlock = (d, i) => blocks.some(b => b.day === d && b.row <= i && i < b.rowEnd);
+          const runsOn  = i => blocks.some(b => b.row < i && i < b.rowEnd);
           return (
             <div className="tg-wrap">
-              <div className="tg">
+              <div className="tg" style={{gridTemplateRows: `auto ${heights.map(h => `${h}px`).join(' ')}`}}>
                 <div className="h">/ tijd</div>
                 {DAYS.map(d => (
                   <div key={d} className="h day">
@@ -309,50 +341,40 @@ function Programmas({ setRoute, navigate, hashParam, setOdTarget }) {
                     {datesByDay?.[d] && <span style={{display:'block', fontSize:10, fontWeight:400, opacity:0.6, marginTop:2}}>{datesByDay[d]}</span>}
                   </div>
                 ))}
-                {slots.map((slot, si) => {
-                  const nextSlot = slots[si + 1];
-                  return (
-                    <React.Fragment key={slot}>
-                      <div className="t" style={nextSlot && DAYS.some(d => contMap.has(`${d}_${nextSlot}`)) ? {borderBottom:'none'} : {}}>
-                        {slot}
+                {rows.map((t, i) => (
+                  <React.Fragment key={t}>
+                    <div className="t" style={{...place(1, i, i + 1), ...(runsOn(i + 1) ? {borderBottom:'none'} : {})}}>
+                      {clock(t)}
+                    </div>
+                    {DAYS.map((d, di) => !inBlock(d, i) && (
+                      <div key={d} className="cell" style={{...place(di + 2, i, i + 1), cursor:'default'}}>
+                        <span style={{color:'var(--mute)', fontWeight:400}}>—</span>
                       </div>
-                      {DAYS.map(d => {
-                        const cellKey    = `${d}_${slot}`;
-                        const isCont     = contMap.has(cellKey);
-                        const parentBlock = isCont ? contMap.get(cellKey) : byDaySlot[cellKey];
-                        const groupKey   = parentBlock ? `${d}_${parentBlock.start}` : null;
-                        const isHovered  = groupKey && hoveredGroup === groupKey;
-                        const nextCont   = nextSlot ? contMap.get(`${d}_${nextSlot}`) : null;
-                        const nextIsCont = nextCont && parentBlock && nextCont.start === parentBlock.start;
-                        const genreActive = genre !== 'Alles';
-                        const isMatch = genreActive && parentBlock && parentBlock.genres.includes(genre);
-                        const isDim   = genreActive && parentBlock && !parentBlock.genres.includes(genre);
-                        const isLive  = parentBlock && parentBlock.isLive;
-                        return (
-                          <div key={d} className="cell"
-                               title={parentBlock ? `${parentBlock.name} · ${parentBlock.start}–${parentBlock.end}${isLive ? ' · live op locatie' : ''}` : ''}
-                               style={{
-                                 cursor: parentBlock ? 'pointer' : 'default',
-                                 ...(nextIsCont ? {borderBottom:'none'} : {}),
-                                 ...(isHovered  ? {background:'var(--ink)', color:'var(--accent)'} : {}),
-                                 ...(!isHovered && isMatch ? {background:'var(--accent)', color:'var(--ink)'} : {}),
-                                 ...(!isHovered && isDim   ? {opacity:0.2} : {}),
-                                 ...(!isHovered && parentBlock?.isBest ? {background:BEST_COLOR, color:'var(--ink)'} : {}),
-                                 ...(!isHovered && isLive  ? {background:LIVE_COLOR, color:'#f4f2ec'} : {}),
-                               }}
-                               onMouseEnter={() => groupKey && setHovered(groupKey)}
-                               onMouseLeave={() => setHovered(null)}
-                               onClick={() => parentBlock && openProgramme(parentBlock)}>
-                            {isCont
-                              ? null
-                              : parentBlock
-                                ? <>{isLive && <span className="dot pulse" style={{background:'#f4f2ec', marginRight:6}}/>}{parentBlock.name}</>
-                                : <span style={{color:'var(--mute)', fontWeight:400}}>—</span>
-                            }
-                          </div>
-                        );
-                      })}
-                    </React.Fragment>
+                    ))}
+                  </React.Fragment>
+                ))}
+                {blocks.map(b => {
+                  const isHovered   = hoveredGroup === b.id;
+                  const genreActive = genre !== 'Alles';
+                  const isMatch     = genreActive && b.genres.includes(genre);
+                  const isDim       = genreActive && !b.genres.includes(genre);
+                  return (
+                    <div key={b.id} className="cell"
+                         title={`${b.name} · ${b.start}–${b.end}${b.isLive ? ' · live op locatie' : ''}`}
+                         style={{
+                           ...place(DAYS.indexOf(b.day) + 2, b.row, b.rowEnd),
+                           cursor: 'pointer',
+                           ...(isHovered  ? {background:'var(--ink)', color:'var(--accent)'} : {}),
+                           ...(!isHovered && isMatch ? {background:'var(--accent)', color:'var(--ink)'} : {}),
+                           ...(!isHovered && isDim   ? {opacity:0.2} : {}),
+                           ...(!isHovered && b.isBest ? {background:BEST_COLOR, color:'var(--ink)'} : {}),
+                           ...(!isHovered && b.isLive ? {background:LIVE_COLOR, color:'#f4f2ec'} : {}),
+                         }}
+                         onMouseEnter={() => setHovered(b.id)}
+                         onMouseLeave={() => setHovered(null)}
+                         onClick={() => openProgramme(b)}>
+                      {b.isLive && <span className="dot pulse" style={{background:'#f4f2ec', marginRight:6}}/>}{b.name}
+                    </div>
                   );
                 })}
               </div>
